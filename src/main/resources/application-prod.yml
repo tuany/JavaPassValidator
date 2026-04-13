@@ -1,0 +1,56 @@
+server:
+  port: 8443
+  servlet:
+    context-path: /
+  # HTTPS em PRD
+  ssl:
+    enabled: true
+    key-store: "${SSL_KEYSTORE_PATH:classpath:keystore.p12}"
+    key-store-password: "${SSL_KEYSTORE_PASSWORD:changeme}"
+    key-store-type: "PKCS12"
+    key-alias: "${SSL_KEY_ALIAS:tomcat}"
+
+spring:
+  application:
+    name: password-validator-api
+    
+  # Perfil de produção
+  profiles:
+    active: prod
+
+  security:
+    user:
+      # DEVE ser alterado em produção via variáveis de ambiente
+      name: "${APP_ADMIN_USERNAME:admin}"
+      password: "${APP_ADMIN_PASSWORD}"
+
+logging:
+  level:
+    root: WARN
+    com.passwordvalidator: INFO
+    org.springframework.security: WARN
+    org.springframework.web: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/password-validator-prod.log
+    max-size: 50MB
+    max-history: 30
+
+# Configurações específicas para PRD
+app:
+  environment: production
+  cors:
+    allowed-origins:
+      - "${APP_ALLOWED_ORIGINS:https://seu-dominio.com}"
+    allow-credentials: false
+    max-age: 86400  # 1 dia
+  security:
+    # Em PRD, ativar HSTS para forçar HTTPS
+    hsts-enabled: true
+    hsts-max-age: 31536000  # 1 ano
+    # Em PRD, CSP mais restritivo
+    csp-policy: "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'"
+    # Headers customizados para PRD
+    custom-headers: true

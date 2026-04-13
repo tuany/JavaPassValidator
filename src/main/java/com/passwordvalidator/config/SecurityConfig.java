@@ -1,5 +1,6 @@
 package com.passwordvalidator.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,23 +11,24 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays;
-
 /**
  * Configuração de segurança para a API de validação de senhas.
  *
- * Implementa as melhores práticas de segurança:
- * - CSRF protection habilitado
- * - CORS restritivo
- * - Headers de segurança robustos
- * - Autenticação para endpoints sensíveis
+ * Implementa as melhores práticas de segurança adaptadas por ambiente:
+ * - DEV: Permissivo para desenvolvimento local
+ * - PRD: Restritivo com HTTPS, HSTS, CSP forte
+ *
+ * Lê configurações de: app.security.* e app.cors.* do application-{profile}.yml
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
+    @Autowired
+    private AppProperties appProperties;
+
     /**
-     * Configura a cadeia de filtros de segurança.
+     * Configura a cadeia de filtros de segurança adaptada por ambiente.
      *
      * @param http builder de segurança HTTP
      * @return SecurityFilterChain configurada
@@ -36,7 +38,6 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 // Proteção CSRF desabilitada para endpoints públicos
-                // Para este endpoint de API pública, CSRF não é necessário
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/api/v1/password/validate")
                 )
@@ -46,33 +47,42 @@ public class SecurityConfig {
                         // Permite acesso público ao endpoint de validação de senha
                         .requestMatchers(HttpMethod.POST, "/api/v1/password/validate").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/health", "/health/**").permitAll()
 
                         // Qualquer outra requisição requer autenticação
                         .anyRequest().authenticated()
                 )
 
-                // Configuração de headers de segurança HTTP
+                // Configuração de headers de segurança HTTP adaptada por ambiente
                 .headers(headers -> headers
                         .frameOptions(frameOptions -> frameOptions.deny())
                         .xssProtection(xss -> xss.and())
-                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; img-src 'self' data:"))
-                        .httpStrictTransportSecurity(hsts -> hsts
-                                .includeSubDomains(true)
-                                .maxAgeInSeconds(31536000)
-                        )
-                )
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                appProperties.getSecurity().getCspPolicy()
+                        ))
+                );
 
-                // Configuração de CORS
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()));
+        // HSTS: Ativar apenas em Produção
+        if (appProperties.getSecurity().isHstsEnabled()) {
+            http.headers(headers -> headers
+                    .httpStrictTransportSecurity(hsts -> hsts
+                            .includeSubDomains(true)
+                            .maxAgeInSeconds(appProperties.getSecurity().getHstsMaxAge())
+                    )
+            );
+        }
+
+        // CORS
+        http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
 
         return http.build();
     }
 
     /**
-     * Configura CORS (Cross-Origin Resource Sharing).
+     * Configura CORS (Cross-Origin Resource Sharing) adaptado por ambiente.
      *
-     * Implementa lista de origens permitidas com segurança em mente.
-     * Em produção, deve-se restringir a apenas os domínios necessários.
+     * DEV: Múltiplas origens localhost para facilitar desenvolvimento
+     * PRD: Origens específicas via variável de ambiente APP_ALLOWED_ORIGINS
      *
      * @return CorsConfigurationSource configurada
      */
@@ -80,22 +90,16 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // Desenvolvimento: múltiplas origens localhost
-        // Produção: restringir a domínios específicos
-        configuration.setAllowedOrigins(Arrays.asList(
-                "http://localhost:3000",
-                "http://localhost:8080",
-                "http://localhost:4200",
-                "http://127.0.0.1:3000",
-                "http://127.0.0.1:8080",
-                "http://127.0.0.1:4200"
-        ));
+        // Usar origens configuradas em application-{profile}.yml
+        configuration.setAllowedOrigins(appProperties.getCors().getAllowedOrigins());
 
         // Métodos HTTP permitidos
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+        configuration.setAllowedMethods(java.util.Arrays.asList(
+                "GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"
+        ));
 
         // Headers permitidos
-        configuration.setAllowedHeaders(Arrays.asList(
+        configuration.setAllowedHeaders(java.util.Arrays.asList(
                 "Content-Type",
                 "Authorization",
                 "X-Requested-With",
@@ -103,16 +107,16 @@ public class SecurityConfig {
         ));
 
         // Headers que o cliente pode acessar
-        configuration.setExposedHeaders(Arrays.asList(
+        configuration.setExposedHeaders(java.util.Arrays.asList(
                 "Content-Type",
                 "Authorization"
         ));
 
-        // Permitir credenciais (cookies, headers de autenticação)
-        configuration.setAllowCredentials(false);
+        // Permitir credenciais (configurável por ambiente)
+        configuration.setAllowCredentials(appProperties.getCors().isAllowCredentials());
 
-        // Cache de pré-flight por 1 hora (3600 segundos)
-        configuration.setMaxAge(3600L);
+        // Cache de pré-flight (configurável por ambiente)
+        configuration.setMaxAge(appProperties.getCors().getMaxAge());
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

@@ -1,0 +1,55 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+  # HTTP apenas em DEV
+  ssl:
+    enabled: false
+
+spring:
+  application:
+    name: password-validator-api
+    
+  # Perfil de desenvolvimento
+  profiles:
+    active: dev
+
+  security:
+    user:
+      name: dev
+      password: dev123
+
+logging:
+  level:
+    root: INFO
+    com.passwordvalidator: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/password-validator-dev.log
+    max-size: 10MB
+    max-history: 5
+
+# Configurações específicas para DEV
+app:
+  environment: development
+  cors:
+    allowed-origins: 
+      - "http://localhost:3000"
+      - "http://localhost:4200"
+      - "http://localhost:8080"
+      - "http://127.0.0.1:3000"
+      - "http://127.0.0.1:4200"
+      - "http://127.0.0.1:8080"
+    allow-credentials: false
+    max-age: 3600
+  security:
+    # Em DEV, desabilitar HSTS para facilitar testes
+    hsts-enabled: false
+    # Em DEV, mais permissivo com suporte a XSS para testes
+    csp-policy: "default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    # Headers customizados para DEV
+    custom-headers: true
