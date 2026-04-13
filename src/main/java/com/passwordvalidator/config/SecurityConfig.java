@@ -35,8 +35,12 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Proteção CSRF ativada (padrão do Spring Security 6)
-                // Para APIs REST stateless, tokens são gerenciados automaticamente
+                // Proteção CSRF desabilitada para endpoints públicos
+                // Para este endpoint de API pública, CSRF não é necessário
+                .csrf(csrf -> csrf
+                        .ignoringRequestMatchers("/api/v1/password/validate")
+                )
+
                 // Configuração de autorização
                 .authorizeHttpRequests(authz -> authz
                         // Permite acesso público ao endpoint de validação de senha
